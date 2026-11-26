@@ -7,12 +7,12 @@ set -e
 DOCKER_HOST_ADDR="localhost"
 NETWORK_ARG="--network=host"
 
-docker run  \
+docker run --rm \
     ${NETWORK_ARG} \
     "${DOCKER_DOOKUG_LIQUIBASE}" \
     --url="${JDBC_URL}" \
-    --username="${DOOKUG_SCHEMA}" \
-    --password="${DOOKUG_SCHEMA_PASSW}" \
+    --username="${SCHEMA_NAME}" \
+    --password="${SCHEMA_PASSWORD}" \
     --changeLogFile="changelog/dookug-master.xml" \
     --secureParsing=false \
     update 

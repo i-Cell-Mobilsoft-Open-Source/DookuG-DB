@@ -32,10 +32,7 @@ set +a
 DOCKER_HOST_ADDR="localhost"
 NETWORK_ARG="--network=host"
 
-# Ask which database engine to use
-read -r -p "Database engine [postgres/oracle] (default: postgres): " TARGET_ENGINE_INPUT
-TARGET_ENGINE=${TARGET_ENGINE_INPUT:-postgres}
-
+DATABASE_TYPE="${DATABASE_TYPE:-postgres}"
 # ===============================================================================
 # LOGGING
 # ===============================================================================
@@ -108,61 +105,53 @@ init_oracle() {
     CRESCHEMA_PASS="${ORACLE_PASSWORD}"
 }
 
-SCHEMA_ARRAY=(dookug)
-
 # Installs the schemas and database tables for the specified schema.
 run_install() {
-    local schema="$1"
 
-    local SCHEMA_UPPER=$(echo "${schema}" | tr '[:lower:]' '[:upper:]')
-    local SCHEMA_PASSW_VAR="${SCHEMA_UPPER}_PASSWORD"
-    local SCHEMA_SERVICE_PASSW_VAR="${SCHEMA_UPPER}_SERVICE_PASSWORD"
-    local SCHEMA_PASSW="${!SCHEMA_PASSW_VAR}"
-    local SCHEMA_SERVICE_PASSW="${!SCHEMA_SERVICE_PASSW_VAR}"
-
-    print_section "1. STEP: Creating database schemas and privileges - Schema: ${schema}"
+    print_section "1. STEP: Creating database schemas and privileges - Schema: ${SCHEMA_NAME}"
     docker run --rm \
       ${NETWORK_ARG} \
-      -v $(pwd)/../docker/dookug_db/${schema}_creschema/liquibase:/liquibase/changelog \
+      -v $(pwd)/../docker/dookug_db/dookug_creschema/liquibase:/liquibase/changelog \
       "${LIQUIBASE_IMAGE}" \
       --show-banner=false \
       --url="${JDBC_URL}" \
       --username="${CRESCHEMA_USER}" \
       --password="${CRESCHEMA_PASS}" \
-      --changeLogFile="changelog/${schema}_creschema-master.xml" \
+      --changeLogFile="changelog/dookug_creschema-master.xml" \
       --secureParsing=false \
-      --database-changelog-lock-table-name=${schema}_dbchloglock \
-      --database-changelog-table-name=${schema}_dbchlog \
+      --database-changelog-lock-table-name=${SCHEMA_NAME}_dbchloglock \
+      --database-changelog-table-name=${SCHEMA_NAME}_dbchlog \
       update \
-      -D${schema}_password="${SCHEMA_PASSW}" \
-      -D${schema}_service_password="${SCHEMA_SERVICE_PASSW}"
+      -Ddookug_schema="${SCHEMA_NAME}" \
+      -Ddookug_password="${SCHEMA_PASSWORD}" \
+      -Ddookug_service_password="${SCHEMA_SERVICE_PASSWORD}"
 
-    print_section "2. STEP: Schema migration (update) - Schema: ${schema}"
+    print_section "2. STEP: Schema migration (update) - Schema: ${SCHEMA_NAME}"
     docker run --rm \
       ${NETWORK_ARG} \
-      -v $(pwd)/../docker/dookug_db/${schema}/liquibase:/liquibase/changelog \
+      -v $(pwd)/../docker/dookug_db/dookug/liquibase:/liquibase/changelog \
       -v $(pwd)/../docker/common:/liquibase/common \
       "${LIQUIBASE_IMAGE}" \
       --show-banner=false \
       --url="${JDBC_URL}" \
-      --username="${schema}" \
-      --password="${SCHEMA_PASSW}" \
-      --changeLogFile="changelog/${schema}-master.xml" \
+      --username="${SCHEMA_NAME}" \
+      --password="${SCHEMA_PASSWORD}" \
+      --changeLogFile="changelog/dookug-master.xml" \
       --secureParsing=false \
       update 
 }
 
-if [[ "${TARGET_ENGINE}" == "postgres" ]]; then
+if [[ "${DATABASE_TYPE}" == "postgres" ]]; then
     init_postgres
-elif [[ "${TARGET_ENGINE}" == "oracle" ]]; then
+elif [[ "${DATABASE_TYPE}" == "oracle" ]]; then
     init_oracle
 else
-    echo "Unsupported database engine: ${TARGET_ENGINE}"
+    echo "Unsupported database engine: ${DATABASE_TYPE}"
     exit 1
 fi
 
-for schema in "${SCHEMA_ARRAY[@]}"; do
-    run_install "$schema"
-done
 
-echo "[END] Database setup complete for ${TARGET_ENGINE}."
+run_install 
+
+
+echo "[END] Database setup complete for ${DATABASE_TYPE}."

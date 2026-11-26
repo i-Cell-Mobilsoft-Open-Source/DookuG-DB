@@ -28,6 +28,7 @@ Name, owner, and password of the local database to be created:
 `DB_NAME=${PROJECT_NAME}_db`
 `DB_OWNER=${PROJECT_NAME}_owner`
 `DB_OWNER_PASSW=secret`
+`SCHEMA_NAME=dookug`
 
 Database locale and encoding settings:
 Set the locale to use here (the default is `hu_HU.UTF-8`, but it can also be changed to `en_US.UTF-8`). The `LC_COLLATE`, `LC_CTYPE`, and `LANG` variables will use this value.
@@ -51,11 +52,8 @@ Administrator (SYS/SYSTEM) password for the running Oracle instance:
 === Schema and service user passwords ===
 
 Password for the `dookug` schema (user) to be created:
-`dookug_PASSWORD=dookug_pwd`
+`SCHEMA_PASSWORD=dookug_pwd`
 
 Password for the technical user used by the `dookug` microservice (application) to be created:
-`dookug_SERVICE_PASSWORD=dookug_pwd`
+`SCHEMA_SERVICE_PASSWORD=dookug_pwd`
 
-=== Logolás ===
-
-Repeated ASCII banner messages from Liquibase are automatically hidden after the first run, keeping the terminal output clean and easy to read.

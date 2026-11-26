@@ -44,24 +44,14 @@ foreach ($file in $envFiles) {
     }
 }
 
-$TARGET_ENGINE = "postgres"
-$targetEngineInput = Read-Host "Database engine [postgres/oracle/edb] (default: postgres)"
-if (-not [string]::IsNullOrWhiteSpace($targetEngineInput)) {
-    $TARGET_ENGINE = $targetEngineInput
-}
+$TARGET_ENGINE = if ([string]::IsNullOrWhiteSpace($env:DATABASE_TYPE)) { "postgres" } else { $env:DATABASE_TYPE }
 
 # On Windows, Docker Desktop reaches the host at host.docker.internal.
 $DOCKER_HOST_ADDR = "host.docker.internal"
 
 # ===============================================================================
-# LOGGING AND BANNER HELPERS
+# LOGGING
 # ===============================================================================
-$script:LIQUIBASE_BANNER_ARG = ""
-
-function Disable-SubsequentBanners {
-    $script:LIQUIBASE_BANNER_ARG = "--show-banner=false"
-}
-
 function Print-Section {
     param ([string]$title)
     Write-Host ""
@@ -143,63 +133,47 @@ function Init-Oracle {
     $script:CRESCHEMA_PASS = $env:ORACLE_PASSWORD
 }
 
-# Runs the installation for the specified schema.
-# First creates the database objects (creschema), then the project-specific tables.
+# Installs the database schema and tables.
+# First creates the schema and privileges (creschema), then the project-specific tables.
 function Run-Install {
-    param ([string]$schema)
-    $TARGET_ENGINE_UPPER = $TARGET_ENGINE.ToUpper()
+    $SCHEMA_NAME = $env:SCHEMA_NAME
+    $SCHEMA_PASSW = $env:SCHEMA_PASSWORD
+    $SCHEMA_SERVICE_PASSW = $env:SCHEMA_SERVICE_PASSWORD
 
-    # Resolve passwords dynamically
-    $SCHEMA_UPPER = $schema.ToUpper()
-    $SCHEMA_PASSW_VAR = "${SCHEMA_UPPER}_PASSWORD"
-    $SCHEMA_SERVICE_PASSW_VAR = "${SCHEMA_UPPER}_SERVICE_PASSWORD"
-    
-    $SCHEMA_PASSW = [System.Environment]::GetEnvironmentVariable($SCHEMA_PASSW_VAR)
-    $SCHEMA_SERVICE_PASSW = [System.Environment]::GetEnvironmentVariable($SCHEMA_SERVICE_PASSW_VAR)
+    Print-Section "1. STEP: Creating database schemas and privileges - Schema: $SCHEMA_NAME"
 
-    Print-Section "[FRESH][$TARGET_ENGINE_UPPER] STEP 1: Create database schemas and permissions (creschema) - Schema: ${schema}"
-    
-    $dockerArgsCreschema = @("run", "--rm")
-    $dockerArgsCreschema += "-v", "${PROJECT_ROOT}/docker/dookug_db/${schema}_creschema/liquibase:/liquibase/changelog"
-    $dockerArgsCreschema += $env:DOCKER_RUNTIME_LIQUIBASE
-    if (-not [string]::IsNullOrEmpty($script:LIQUIBASE_BANNER_ARG)) {
-        $dockerArgsCreschema += $script:LIQUIBASE_BANNER_ARG
-    }
-    $dockerArgsCreschema += "--url=$JDBC_URL"
-    $dockerArgsCreschema += "--username=$CRESCHEMA_USER"
-    $dockerArgsCreschema += "--password=$CRESCHEMA_PASS"
-    $dockerArgsCreschema += "--changeLogFile=changelog/${schema}_creschema-master.xml"
-    $dockerArgsCreschema += "--secureParsing=false"
-    $dockerArgsCreschema += "--database-changelog-lock-table-name=${schema}_dbchloglock"
-    $dockerArgsCreschema += "--database-changelog-table-name=${schema}_dbchlog"
-    $dockerArgsCreschema += "update"
-    $dockerArgsCreschema += "-D${schema}_password=${SCHEMA_PASSW}"
-    $dockerArgsCreschema += "-D${schema}_service_password=${SCHEMA_SERVICE_PASSW}"
+    docker run --rm `
+        -v "${PROJECT_ROOT}/docker/dookug_db/dookug_creschema/liquibase:/liquibase/changelog" `
+        "$env:LIQUIBASE_IMAGE" `
+        --show-banner=false `
+        "--url=$JDBC_URL" `
+        "--username=$CRESCHEMA_USER" `
+        "--password=$CRESCHEMA_PASS" `
+        --changeLogFile=changelog/dookug_creschema-master.xml `
+        --secureParsing=false `
+        "--database-changelog-lock-table-name=${SCHEMA_NAME}_dbchloglock" `
+        "--database-changelog-table-name=${SCHEMA_NAME}_dbchlog" `
+        update `
+        "-Ddookug_schema=$SCHEMA_NAME" `
+        "-Ddookug_password=$SCHEMA_PASSW" `
+        "-Ddookug_service_password=$SCHEMA_SERVICE_PASSW"
+    if ($LASTEXITCODE -ne 0) { throw "creschema step failed" }
 
-    docker $dockerArgsCreschema
+    Print-Section "2. STEP: Schema migration (update) - Schema: $SCHEMA_NAME"
 
-    Disable-SubsequentBanners
-
-    Print-Section "[FRESH][$TARGET_ENGINE_UPPER] STEP 2: Install database tables and data (update) - Schema: ${schema}"
-    
-    $dockerArgsSchema = @("run", "--rm")
-    $dockerArgsSchema += "-v", "${PROJECT_ROOT}/docker/dookug_db/${schema}/liquibase:/liquibase/changelog"
-    $dockerArgsSchema += "-v", "${PROJECT_ROOT}/docker/common:/liquibase/common"
-    $dockerArgsSchema += $env:DOCKER_RUNTIME_LIQUIBASE
-    if (-not [string]::IsNullOrEmpty($script:LIQUIBASE_BANNER_ARG)) {
-        $dockerArgsSchema += $script:LIQUIBASE_BANNER_ARG
-    }
-    $dockerArgsSchema += "--url=$JDBC_URL"
-    $dockerArgsSchema += "--username=$schema"
-    $dockerArgsSchema += "--password=$SCHEMA_PASSW"
-    $dockerArgsSchema += "--changeLogFile=changelog/${schema}-master.xml"
-    $dockerArgsSchema += "--secureParsing=false"
-    $dockerArgsSchema += "update"
-
-    docker $dockerArgsSchema
+    docker run --rm `
+        -v "${PROJECT_ROOT}/docker/dookug_db/dookug/liquibase:/liquibase/changelog" `
+        -v "${PROJECT_ROOT}/docker/common:/liquibase/common" `
+        "$env:LIQUIBASE_IMAGE" `
+        --show-banner=false `
+        "--url=$JDBC_URL" `
+        "--username=$SCHEMA_NAME" `
+        "--password=$SCHEMA_PASSW" `
+        --changeLogFile=changelog/dookug-master.xml `
+        --secureParsing=false `
+        update
+    if ($LASTEXITCODE -ne 0) { throw "schema migration step failed" }
 }
-
-$schemas = @("dookug")
 
 # ===============================================================================
 # MAIN EXECUTION
@@ -214,8 +188,6 @@ if ($TARGET_ENGINE -eq "postgres") {
     exit 1
 }
 
-foreach ($schema in $schemas) {
-   Run-Install -schema $schema
-}
+Run-Install
 
 Write-Host "[END] Database setup complete for $TARGET_ENGINE."

@@ -1,6 +1,7 @@
 -- Creates the dookug schema, users, and roles
 -- Database: dookug_db
 -- Must be run with the owner user of the dookug_db database
+-- Replace <dookug_password> and <dookug_service_password> with actual values before running this script
 CREATE SCHEMA dookug;
 
 CREATE ROLE dookug_read;

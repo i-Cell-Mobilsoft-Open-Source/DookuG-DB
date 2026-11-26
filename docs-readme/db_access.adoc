@@ -16,7 +16,7 @@
 
 = Local database access
 
-Start the database from `DookuG-new/dev` before connecting. The local Compose file binds database ports to `127.0.0.1`; use the values configured in `dev/.env` if you changed the defaults.
+Start the database from `DookuG-DB/dev` before connecting. The local compose file binds database ports to `127.0.0.1`; use the values configured in `dev/.env` if you changed the defaults.
 
 == PostgreSQL
 

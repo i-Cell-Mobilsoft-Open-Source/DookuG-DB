@@ -25,7 +25,7 @@ COPY --chown=${APP_USER}:${APP_USER_GROUP} $LIQUIBASE_INSTALL_COMMON_DIR $LIQUIB
 
 CMD exec liquibase \
 	--url="${JDBC_URL}" \
-	--username="${DOOKUG_SCHEMA}" \
-	--password="${DOOKUG_SCHEMA_PASSW}" \
+	--username="${SCHEMA_NAME}" \
+	--password="${SCHEMA_PASSWORD}" \
 	--changeLogFile="changelog/dookug-master.xml" \
 	update

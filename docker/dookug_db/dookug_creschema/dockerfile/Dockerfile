@@ -22,12 +22,12 @@ COPY --chown=${APP_USER}:${APP_USER_GROUP} $LIQUIBASE_INSTALL_DIR $LIQUIBASE_HOM
 CMD exec liquibase \
 	--url="${JDBC_URL}" \
 	--username="${CRESCHEMA_USER}" \
-	--password="${CRESCHEMA_PASSW}" \
+	--password="${CRESCHEMA_PASSWORD}" \
 	--changeLogFile="changelog/dookug_creschema-master.xml" \
-	--database-changelog-lock-table-name="${DOOKUG_SCHEMA}_dbchloglock" \
-	--database-changelog-table-name="${DOOKUG_SCHEMA}_dbchlog" \
+	--database-changelog-lock-table-name="${SCHEMA}_dbchloglock" \
+	--database-changelog-table-name="${SCHEMA}_dbchlog" \
 	update \
-	-Ddookug_schema="${DOOKUG_SCHEMA}" \
-	-Ddookug_password="${DOOKUG_SCHEMA_PASSW}" \
-	-Ddookug_service_password="${DOOKUG_SERVICE_PASSW}" \
-	-Ddookug_tablespace="${DOOKUG_TABLESPACE}"
+	-Ddookug_schema="${SCHEMA_NAME}" \
+	-Ddookug_password="${SCHEMA_PASSWORD}" \
+	-Ddookug_service_password="${SCHEMA_SERVICE_PASSWORD}" \
+	-Ddookug_tablespace="${ORACLE_TABLESPACE}"

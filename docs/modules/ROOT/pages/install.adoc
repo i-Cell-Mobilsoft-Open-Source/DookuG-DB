@@ -32,7 +32,7 @@ The build produces separate images for creating the project schema and users, an
 The deployment uses two Liquibase runs, in order:
 
 . Configure `JDBC_URL` and credentials in `docker/dookug_db/dookug_creschema/.env` for the target PostgreSQL or Oracle database. This run creates the project schema, service user, and related permissions. Run `./run.sh` from that directory.
-. Configure `JDBC_URL`, `DOOKUG_SCHEMA`, and `DOOKUG_SCHEMA_PASSW` in `docker/dookug_db/dookug/.env`. Run `./run.sh` from that directory to apply the DookuG changelog.
+. Configure `JDBC_URL`, `SCHEMA_NAME`, and `SCHEMA_PASSWORD` in `docker/dookug_db/dookug/.env`. Run `./run.sh` from that directory to apply the DookuG changelog.
 
 The checked-in installer `.env` files contain sample settings. Replace sample credentials and connection details before use. For an existing host database, point both files at that database; schema creation and schema migration remain separate runs.
 

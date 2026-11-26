@@ -1,0 +1,17 @@
+services:
+  dookug-creschema-liquibase:
+    image: ${DOCKER_DOOKUG_CRESCHEMA_LIQUIBASE}
+    env_file:
+      - docker/dookug_db/dookug_creschema/.env
+    network_mode: host
+    restart: "no"
+
+  dookug-liquibase:
+    image: ${DOCKER_DOOKUG_LIQUIBASE}
+    env_file:
+      - docker/dookug_db/dookug/.env
+    network_mode: host
+    restart: "no"
+    depends_on:
+      dookug-creschema-liquibase:
+        condition: service_completed_successfully
